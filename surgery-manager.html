@@ -1269,6 +1269,28 @@ body[data-patient-cloud-role="viewer"] :is(.header .icon-btn.primary, .fab) { di
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+.ocr-panel { border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin: 0 0 16px; background: var(--surface2); }
+.ocr-panel h2 { font-size: 1rem; margin: 0 0 6px; }
+.ocr-panel p { margin: 6px 0; }
+.ocr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+.ocr-actions .copy-btn { display: inline-flex; align-items: center; justify-content: center; margin: 0; }
+.ocr-panel input[type="file"] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ocr-actions label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ocr-panel fieldset { min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: 10px; margin-top: 10px; }
+.ocr-panel legend { font-weight: 700; }
+.ocr-panel small { color: var(--text2); font-size: .8125rem; overflow-wrap: anywhere; }
+.ocr-panel [role="status"] { min-height: 1.2em; font-size: .875rem; }
+#patientOcrDuplicate { color: var(--accent3); }
+#patientOcrPreview { width: min(100%, 650px); max-height: 270px; object-fit: contain; margin-top: 6px; border-radius: 8px; }
+.ocr-panel [hidden] { display: none !important; }
+.patient-chart-id {
+  display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%;
+  margin: 3px 0; padding: 3px 7px; border: 1px solid var(--control-border);
+  border-radius: 8px; background: var(--surface2); color: var(--text); font-size: .875rem;
+  line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.patient-chart-id-label { flex: none; color: var(--text2); font-weight: 600; font-size: .75rem; }
+.patient-chart-id strong { min-width: 0; }
 </style>
 </head>
 <body>
@@ -1309,7 +1331,7 @@ body[data-patient-cloud-role="viewer"] :is(.header .icon-btn.primary, .fab) { di
 <div id="searchBar" style="padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--border);display:none;">
   <div style="display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;">
     <span style="color:var(--text3);font-size:14px;">🔍</span>
-    <input type="text" id="searchInput" placeholder="患者名・疾患名で検索..." oninput="onSearch(this.value)"
+    <input type="text" id="searchInput" placeholder="患者名・ID・疾患名で検索..." oninput="onSearch(this.value)"
       style="flex:1;background:transparent;border:none;outline:none;font-size:13px;color:var(--text);font-family:inherit;">
     <button onclick="clearSearch()" id="searchClearBtn" style="display:none;background:none;border:none;color:var(--text3);font-size:16px;cursor:pointer;padding:0;line-height:1;">×</button>
   </div>
@@ -1343,6 +1365,40 @@ body[data-patient-cloud-role="viewer"] :is(.header .icon-btn.primary, .fab) { di
 
     <!-- タブ1: 症例情報 -->
     <div id="formTab_info">
+    <section id="patientOcrPanel" class="ocr-panel" aria-labelledby="patientOcrTitle" hidden>
+      <h2 id="patientOcrTitle">写真から患者情報を読む</h2>
+      <p class="cert-note">許可された画像の患者基本情報欄だけを選んでください。画像は端末内で処理し、保存・送信しません。確認後に保存した項目は既存の同期設定に従います。</p>
+      <div class="ocr-actions">
+        <label class="copy-btn">カメラで撮る<input id="patientOcrCamera" type="file" accept="image/*" capture="environment"></label>
+        <label class="copy-btn">写真を選ぶ<input id="patientOcrFile" type="file" accept="image/*"></label>
+        <button type="button" class="copy-btn" id="patientOcrDemo">架空サンプルで試す</button>
+      </div>
+      <p id="patientOcrStatus" role="status"></p>
+      <img id="patientOcrPreview" alt="選択した画像（未保存）" hidden>
+      <fieldset id="patientOcrReview" hidden>
+        <legend>読み取り候補の確認</legend>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label" for="patientOcr_chartNo">患者ID（カルテ番号）</label>
+            <input id="patientOcr_chartNo" type="text" class="form-input" autocomplete="off" spellcheck="false" maxlength="32" aria-describedby="patientOcrHint_chartNo">
+            <small id="patientOcrHint_chartNo"></small></div>
+          <div class="form-group"><label class="form-label" for="patientOcr_name">氏名</label>
+            <input id="patientOcr_name" type="text" class="form-input" autocomplete="off" maxlength="50" aria-describedby="patientOcrHint_name">
+            <small id="patientOcrHint_name"></small></div>
+          <div class="form-group"><label class="form-label" for="patientOcr_gender">性別</label>
+            <select id="patientOcr_gender" class="form-input" aria-describedby="patientOcrHint_gender">
+              <option value="">—</option><option value="男">男性</option><option value="女">女性</option>
+            </select>
+            <small id="patientOcrHint_gender"></small></div>
+          <div class="form-group"><label class="form-label" for="patientOcr_age">年齢</label>
+            <input id="patientOcr_age" type="number" class="form-input" min="0" max="130" aria-describedby="patientOcrHint_age">
+            <small id="patientOcrHint_age"></small></div>
+        </div>
+        <p id="patientOcrDuplicate" role="status"></p>
+        <label class="checkbox-row"><input id="patientOcrConfirm" type="checkbox">画像と照合して確認した</label>
+        <button type="button" class="btn-primary" id="patientOcrUse" disabled>フォームに反映する</button>
+      </fieldset>
+      <button type="button" class="copy-btn" id="patientOcrClear" hidden>写真・候補を破棄</button>
+    </section>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">オペ日</label>
@@ -1370,7 +1426,7 @@ body[data-patient-cloud-role="viewer"] :is(.header .icon-btn.primary, .fab) { di
     </div>
 
     <div class="form-group">
-      <label class="form-label">患者名（ひらがな） *</label>
+      <label class="form-label">患者名 *</label>
       <input type="text" class="form-input" id="f_name" placeholder="やまだ たろう" oninput="checkSameName(this.value)">
     </div>
     <div id="sameNameSuggest" style="display:none;margin-top:-10px;margin-bottom:12px;"></div>
@@ -1800,6 +1856,8 @@ body[data-patient-cloud-role="viewer"] :is(.header .icon-btn.primary, .fab) { di
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="./patient-ocr/core.js"></script>
+<script src="./patient-ocr/ui.js"></script>
 <script>
 // ========== STATE ==========
 const CHECKLIST_DEFAULTS_BUILTIN = [
@@ -5507,7 +5565,8 @@ function renderCard(c, expandByDefault=false) {
     <div class="card-inner">
     <div class="card-header" onclick="toggleCard('${c.id}')">
       <div class="card-main">
-        <div class="patient-name">${c.name || '患者名未設定'}${dlBadge}${summaryWarn}</div>
+        <div class="patient-name">${esc(c.name || '患者名未設定')}${dlBadge}${summaryWarn}</div>
+        ${renderPatientChartId(c.chartNo)}
         <div class="patient-meta" style="margin-top:3px;">
           <span class="meta-tag">${c.disease || c.surgery || '疾患名未設定'}</span>
           ${c.disease && c.surgery ? `<span class="meta-tag" style="color:var(--text3);font-size:10px;">${c.surgery}</span>` : ''}
@@ -6049,6 +6108,8 @@ function formatDateShort(dateStr) {
 // ========== MODAL ==========
 function openAddModal() {
   if (!requireEditablePatientCases()) return;
+  window.PatientPhotoOcr?.reset();
+  document.getElementById('patientOcrPanel').hidden = !window.PatientPhotoOcr;
   applyPatientCaseFormMode(false);
   editingId = null;
   freeChecks = [];
@@ -6094,6 +6155,8 @@ function openAddModal() {
 }
 
 function openEditModal(id) {
+  window.PatientPhotoOcr?.reset();
+  document.getElementById('patientOcrPanel').hidden = true;
   editingId = id;
   const c = cases.find(x => x.id === id);
   if (!c) return;
@@ -6645,6 +6708,7 @@ function saveCase(options = {}) {
     alert('患者名・疾患名・入院日は必須です。外来で入院日がない場合は「専門医申請」で外来と管理経験の年月日を入力してください。');
     return;
   }
+  if (!editingId && window.PatientPhotoOcr && !window.PatientPhotoOcr.canSave()) return;
   const surgeryForChecks = document.getElementById('f_surgery').value.trim();
   const modeForChecks = document.getElementById('f_mode')?.value || 'ope';
   // 既存ケースのチェック状態を保持しつつ、現在表示中の項目だけ更新
@@ -6728,12 +6792,14 @@ function deleteCase() {
 }
 
 function closeModal() {
+  window.PatientPhotoOcr?.reset();
   document.getElementById('addModal').classList.remove('open');
   editingId = null;
 }
 
 function closeModalOnBg(e) {
   if (e.target.classList.contains('modal-overlay')) {
+    if (e.target.id === 'addModal') closeModal();
     document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('open'));
   }
 }
@@ -7623,7 +7689,15 @@ function matchesSearch(c, q) {
   if (!q) return true;
   const nq = normalizeText(q);
   const targets = [c.name, c.disease, c.surgery, c.memo, c.items, c.team].map(normalizeText);
-  return targets.some(t => t.includes(nq));
+  const idQuery = String(q).normalize('NFKC').replace(/\s+/g, '').toUpperCase();
+  const chartId = String(c.chartNo ?? '').normalize('NFKC').replace(/\s+/g, '').toUpperCase();
+  return targets.some(t => t.includes(nq)) || (!!idQuery && chartId.includes(idQuery));
+}
+
+function renderPatientChartId(value) {
+  const id = String(value ?? '').trim();
+  return id ? '<div><span class="patient-chart-id"><span class="patient-chart-id-label">ID</span><strong>' +
+    esc(id) + '</strong></span></div>' : '';
 }
 
 // ========== TABS ==========
@@ -8610,6 +8684,7 @@ function showDailyBriefIfNeeded() {
 }
 
 // ========== INIT ==========
+window.PatientPhotoOcr?.initialize();
 document.body.dataset.patientCloudRole = patientCloudRole;
 applyTheme();
 render();
